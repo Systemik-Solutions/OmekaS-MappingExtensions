@@ -33,28 +33,20 @@ abstract class AbstractMap extends AbstractBlockLayout
         $view->headScript()->appendFile($view->assetUrl('node_modules/leaflet-providers/leaflet-providers.js', 'MappingExtensions'));
         $view->headScript()->appendFile($view->assetUrl('node_modules/leaflet.fullscreen/Control.FullScreen.js', 'MappingExtensions'));
 
-        $formScriptUrl = $view->assetUrl('js/mapping-block-form.js', 'MappingExtensions');
-        $formRevision = substr(hash_file('sha256', dirname(__DIR__, 3) . '/asset/js/mapping-block-form.js'), 0, 12);
-        $view->headScript()->appendFile($formScriptUrl . (strpos($formScriptUrl, '?') === false ? '?' : '&') . 'rev=' . $formRevision);
+        $view->headScript()->appendFile($this->interactiveAssetUrl($view, 'js/mapping-block-form.js'));
         $view->headScript()->appendFile($view->assetUrl('js/mapping-filters-form.js', 'MappingExtensions'));
         $view->headScript()->appendFile($view->assetUrl('js/control.default-view.js', 'MappingExtensions'));
     }
 
     public function prepareRender(PhpRenderer $view)
     {
-        // Refresh interactive assets while changes share the same module version.
-        $interactiveAssetUrl = static function(string $asset) use ($view): string {
-            $url = $view->assetUrl($asset, 'MappingExtensions');
-            $revision = substr(hash_file('sha256', dirname(__DIR__, 3) . '/asset/' . $asset), 0, 12);
-            return $url . (strpos($url, '?') === false ? '?' : '&') . 'rev=' . $revision;
-        };
         $view->headLink()->appendStylesheet($view->assetUrl('node_modules/leaflet/dist/leaflet.css', 'MappingExtensions'));
         $view->headLink()->appendStylesheet($view->assetUrl('node_modules/leaflet.markercluster/dist/MarkerCluster.css', 'MappingExtensions'));
         $view->headLink()->appendStylesheet($view->assetUrl('node_modules/leaflet.markercluster/dist/MarkerCluster.Default.css', 'MappingExtensions'));
         $view->headLink()->appendStylesheet($view->assetUrl('node_modules/leaflet-groupedlayercontrol/dist/leaflet.groupedlayercontrol.min.css', 'MappingExtensions'));
         $view->headLink()->appendStylesheet($view->assetUrl('node_modules/leaflet.fullscreen/Control.FullScreen.css', 'MappingExtensions'));
 
-        $view->headLink()->appendStylesheet($interactiveAssetUrl('css/mapping.css'));
+        $view->headLink()->appendStylesheet($this->interactiveAssetUrl($view, 'css/mapping.css'));
 
         $view->headScript()->appendFile($view->assetUrl('node_modules/leaflet/dist/leaflet.js', 'MappingExtensions'));
         $view->headScript()->appendFile($view->assetUrl('node_modules/leaflet.markercluster/dist/leaflet.markercluster-src.js', 'MappingExtensions'));
@@ -64,11 +56,20 @@ abstract class AbstractMap extends AbstractBlockLayout
         $view->headScript()->appendFile($view->assetUrl('node_modules/Leaflet.Deflate/dist/L.Deflate.js', 'MappingExtensions'));
         $view->headScript()->appendFile('https://cdn.jsdelivr.net/npm/@allmaps/leaflet/dist/bundled/allmaps-leaflet-1.9.umd.js');
 
-        $view->headScript()->appendFile($view->assetUrl('js/MappingModule.js', 'MappingExtensions'));
-        $view->headScript()->appendFile($interactiveAssetUrl('js/mapping-filters.js'));
+        $view->headScript()->appendFile($this->interactiveAssetUrl($view, 'js/MappingModule.js'));
+        $view->headScript()->appendFile($this->interactiveAssetUrl($view, 'js/mapping-filters.js'));
         $view->headScript()->appendFile($view->assetUrl('js/control.opacity.js', 'MappingExtensions'));
         $view->headScript()->appendFile($view->assetUrl('js/control.fit-bounds.js', 'MappingExtensions'));
-        $view->headScript()->appendFile($interactiveAssetUrl('js/mapping-block.js'));
+        $view->headScript()->appendFile($this->interactiveAssetUrl($view, 'js/mapping-timeline-range.js'));
+        $view->headScript()->appendFile($this->interactiveAssetUrl($view, 'js/mapping-block.js'));
+    }
+
+    protected function interactiveAssetUrl(PhpRenderer $view, string $asset): string
+    {
+        // Refresh interactive assets while changes share the same module version.
+        $url = $view->assetUrl($asset, 'MappingExtensions');
+        $revision = substr(hash_file('sha256', dirname(__DIR__, 3) . '/asset/' . $asset), 0, 12);
+        return $url . (strpos($url, '?') === false ? '?' : '&') . 'rev=' . $revision;
     }
 
     /**
@@ -139,6 +140,23 @@ abstract class AbstractMap extends AbstractBlockLayout
             'title' => null,
             'events' => $events,
         ];
+        if (!empty($data['timeline']['show_date_filter'])) {
+            // Linked items may appear at several map locations. Each event needs one timeline marker.
+            $timelineData['events'] = array_values(array_column($events, null, 'unique_id'));
+            $ranges = [];
+            foreach ($timelineData['events'] as $event) {
+                $resourceId = $event['resource_id'];
+                $startYear = $event['start_year'];
+                $endYear = $event['end_year'];
+                // Each category row uses the same date range for the map feature.
+                $ranges["$resourceId:$startYear:$endYear"] = [
+                    'resource_id' => $resourceId,
+                    'start_year' => $startYear,
+                    'end_year' => $endYear,
+                ];
+            }
+            $timelineData['ranges'] = array_values($ranges);
+        }
         // Set the timeline title.
         if (isset($data['timeline']['title_headline']) || isset($data['timeline']['title_text'])) {
             $timelineData['title'] = [
@@ -165,6 +183,19 @@ abstract class AbstractMap extends AbstractBlockLayout
         return $events ? reset($events) : null;
     }
 
+    protected function getConfiguredTimelineEvents($itemId, array $timeline, $view, bool $hasFeatures): array
+    {
+        return $this->getTimelineEvents(
+            $itemId,
+            $timeline['data_type_properties'],
+            $view,
+            $hasFeatures,
+            $timeline['row_group_by'],
+            $timeline['row_group_property'],
+            $timeline['show_date_filter']
+        );
+    }
+
     /**
      * Get all timeline events for an item.
      *
@@ -173,8 +204,15 @@ abstract class AbstractMap extends AbstractBlockLayout
      * @param array $dataTypeProperties
      * @return array
      */
-    public function getTimelineEvents($itemId, array $dataTypeProperties, $view, $has_features = true, string $groupBy = '', string $groupProperty = '')
-    {
+    public function getTimelineEvents(
+        $itemId,
+        array $dataTypeProperties,
+        $view,
+        $has_features = true,
+        string $groupBy = '',
+        string $groupProperty = '',
+        bool $rangeMode = false
+    ) {
         $query = [
             'id' => $itemId,
         ];
@@ -249,26 +287,51 @@ abstract class AbstractMap extends AbstractBlockLayout
             ? $this->getTimelinePropertyGroups($item, $groupProperty, $view) : [[]];
         $events = [];
         foreach ($values as $index => $timelineValue) {
+            try {
+                $dates = $this->getTimelineDates($timelineValue['data_type'], $timelineValue['value']->value());
+            } catch (\InvalidArgumentException $e) {
+                continue;
+            }
+            if (!$dates) {
+                continue;
+            }
+
             $event = $baseEvent;
             $event['unique_id'] = 0 === $index
                 ? (string) $item->id()
                 : sprintf('%s-%s', $item->id(), $index);
 
-            $event = $this->setTimelineEventDates($event, $timelineValue['data_type'], $timelineValue['value']);
-            if ($event) {
-                foreach ($propertyGroups as $group) {
-                    $groupEvent = array_merge($event, $group);
-                    if (isset($group['group'])) {
-                        // Each category/date needs its own stable event ID while
-                        // resource_id continues to identify the same map feature.
-                        $groupEvent['unique_id'] .= '-group-' . substr($group['group'], strlen('property:'));
-                    }
-                    $events[] = $groupEvent;
+            if ($rangeMode) {
+                $years = $this->getTimelineYears($dates);
+                if (!$years) {
+                    continue;
                 }
+                $event += $years;
+            }
+            $event = $this->setTimelineEventDates($event, $dates);
+            foreach ($propertyGroups as $group) {
+                $groupEvent = array_merge($event, $group);
+                if (isset($group['group'])) {
+                    // Each category/date needs its own stable event ID while
+                    // resource_id continues to identify the same map feature.
+                    $groupEvent['unique_id'] .= '-group-' . substr($group['group'], strlen('property:'));
+                }
+                $events[] = $groupEvent;
             }
         }
 
         return $events;
+    }
+
+    private function getTimelineYears(array $dates): ?array
+    {
+        [$start, $end] = $dates;
+        if ($end && $start['date'] >= $end['date']) {
+            return null;
+        }
+        $endYear = $end['year'] ?? $start['year'];
+        // Use the years from the stored dates, including a year boundary crossed by a time zone offset.
+        return ['start_year' => min($start['year'], $endYear), 'end_year' => max($start['year'], $endYear)];
     }
 
     /** Group by value identity, using plain labels for the separate label column. */
@@ -307,34 +370,32 @@ abstract class AbstractMap extends AbstractBlockLayout
         ]];
     }
 
-    private function setTimelineEventDates(array $event, $dataType, $value)
+    private function getTimelineDates(string $dataType, string $value): ?array
     {
         if ('numeric:timestamp' === $dataType) {
-            $dateTime = Timestamp::getDateTimeFromValue($value->value());
-            $event['start_date'] = [
-                'year' => $dateTime['year'],
-                'month' => $dateTime['month'],
-                'day' => $dateTime['day'],
-                'hour' => $dateTime['hour'],
-                'minute' => $dateTime['minute'],
-                'second' => $dateTime['second'],
-            ];
-        } elseif ('numeric:interval' === $dataType) {
-            $interval = explode('/', $value->value());
-            if (2 !== count($interval)) {
-                return null;
+            return [Timestamp::getDateTimeFromValue($value), null];
+        }
+        if ('numeric:interval' === $dataType) {
+            $interval = explode('/', $value);
+            if (count($interval) === 2) {
+                return [Timestamp::getDateTimeFromValue($interval[0]), Timestamp::getDateTimeFromValue($interval[1], false)];
             }
-            [$intervalStart, $intervalEnd] = $interval;
-            $dateTimeStart = Timestamp::getDateTimeFromValue($intervalStart);
-            $event['start_date'] = [
-                'year' => $dateTimeStart['year'],
-                'month' => $dateTimeStart['month'],
-                'day' => $dateTimeStart['day'],
-                'hour' => $dateTimeStart['hour'],
-                'minute' => $dateTimeStart['minute'],
-                'second' => $dateTimeStart['second'],
-            ];
-            $dateTimeEnd = Timestamp::getDateTimeFromValue($intervalEnd, false);
+        }
+        return null;
+    }
+
+    private function setTimelineEventDates(array $event, array $dates): array
+    {
+        [$dateTimeStart, $dateTimeEnd] = $dates;
+        $event['start_date'] = [
+            'year' => $dateTimeStart['year'],
+            'month' => $dateTimeStart['month'],
+            'day' => $dateTimeStart['day'],
+            'hour' => $dateTimeStart['hour'],
+            'minute' => $dateTimeStart['minute'],
+            'second' => $dateTimeStart['second'],
+        ];
+        if ($dateTimeEnd) {
             $event['end_date'] = [
                 'year' => $dateTimeEnd['year'],
                 'month' => $dateTimeEnd['month_normalized'],
@@ -348,8 +409,6 @@ abstract class AbstractMap extends AbstractBlockLayout
                 $dateTimeStart['date']->format($dateTimeStart['format_render']),
                 $dateTimeEnd['date']->format($dateTimeEnd['format_render'])
             );
-        } else {
-            return null;
         }
 
         return $event;

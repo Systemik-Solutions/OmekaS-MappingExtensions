@@ -92,6 +92,7 @@ class BlockLayoutMapQueryForm extends Form
                 'o:block[__blockIndex__][o:data][overlay_mode]' => $data['overlay_mode'],
             ],
             'timeline' => [
+                'o:block[__blockIndex__][o:data][timeline][show_date_filter]' => $data['timeline']['show_date_filter'],
                 'o:block[__blockIndex__][o:data][timeline][background_color]' => $data['timeline']['background_color'],
                 'o:block[__blockIndex__][o:data][timeline][text_color]' => $data['timeline']['text_color'],
                 'o:block[__blockIndex__][o:data][timeline][font_family]' => $data['timeline']['font_family'],

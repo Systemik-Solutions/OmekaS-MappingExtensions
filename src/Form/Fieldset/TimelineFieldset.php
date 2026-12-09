@@ -2,6 +2,7 @@
 namespace MappingExtensions\Form\Fieldset;
 
 use Laminas\Form\Fieldset;
+use MappingExtensions\Form\Element\TimelinePropertySelect;
 use NumericDataTypes\Form\Element\NumericPropertySelect;
 use Omeka\Form\Element\PropertySelect;
 use Omeka\Stdlib\HtmlPurifier;
@@ -149,11 +150,11 @@ class TimelineFieldset extends Fieldset
         ]);
         if (class_exists(NumericPropertySelect::class)) {
             $this->add([
-                'type' => NumericPropertySelect::class,
+                'type' => TimelinePropertySelect::class,
                 'name' => 'o:block[__blockIndex__][o:data][timeline][data_type_properties]',
                 'options' => [
                     'label' => 'Property', // @translate
-                    'info' => 'Select the timestamp or interval property to use when populating the timeline.', // @translate
+                    'info' => 'Select the timestamp or interval property for the timeline and its optional date range filter.', // @translate
                     'empty_option' => '',
                     'numeric_data_type' => ['timestamp', 'interval'],
                     'numeric_data_type_disambiguate' => true,
@@ -163,13 +164,27 @@ class TimelineFieldset extends Fieldset
                     'data-placeholder' => 'Select property…', // @translate
                 ],
             ]);
+            $this->add([
+                'type' => 'checkbox',
+                'name' => 'o:block[__blockIndex__][o:data][timeline][show_date_filter]',
+                'options' => [
+                    'label' => 'Show date range filter', // @translate
+                    'info' => 'Show a year slider using the selected timeline property.', // @translate
+                ],
+            ]);
         }
     }
 
     public function filterBlockData(array $rawData)
     {
+        $timeline = is_array($rawData['timeline'] ?? null) ? $rawData['timeline'] : [];
+        // Preserve enabled sliders saved with the earlier timeline mode selector.
+        $showDateFilter = array_key_exists('show_date_filter', $timeline)
+            ? in_array($timeline['show_date_filter'], [true, 1, '1'], true)
+            : ($timeline['mode'] ?? '') === 'range';
         $data = [
             'timeline' => [
+                'show_date_filter' => $showDateFilter,
                 'title_headline' => null,
                 'title_text' => null,
                 'fly_to' => null,

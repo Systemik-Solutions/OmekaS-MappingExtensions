@@ -552,10 +552,10 @@ const MappingModule = {
             }
         };
 
-        // Only an explicit dismissal restores the overview. Internal closes
-        // (for example, while applying filters) must leave the map view alone.
+        // Notify the map block only when a visitor dismisses an open sidebar.
         const dismissSidebar = function() {
             const wasOpen = sidebar.classList.contains("is-open");
+            if (wasOpen) map.fire("mapping:sidebarclosing");
             closeSidebar();
             if (wasOpen) map.fire("mapping:sidebarclosed");
         };

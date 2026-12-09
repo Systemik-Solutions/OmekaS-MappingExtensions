@@ -96,9 +96,10 @@ class Map extends AbstractMap
     {
         $form = $this->formElementManager->get(BlockLayoutMapForm::class);
         $data = $form->prepareBlockData($block->data());
+        $timeline = $data['timeline'];
 
         $timelineIsAvailable = $this->timelineIsAvailable();
-        $isTimeline = $timelineIsAvailable && (bool) $data['timeline']['data_type_properties'];
+        $isTimeline = $timelineIsAvailable && (bool) $timeline['data_type_properties'];
 
         $itemIds = [];
         foreach ($block->attachments() as $attachment) {
@@ -127,7 +128,7 @@ class Map extends AbstractMap
                     // Original behavior: use the original item for timeline
                     $events = array_merge(
                         $events,
-                        $this->getTimelineEvents($itemId, $data['timeline']['data_type_properties'], $view, true, $data['timeline']['row_group_by'], $data['timeline']['row_group_property']) ?: []
+                        $this->getConfiguredTimelineEvents($itemId, $timeline, $view, true)
                     );
                     continue;
                 }
@@ -139,7 +140,7 @@ class Map extends AbstractMap
                 foreach (array_keys($linkedIds) as $lid) {
                     $events = array_merge(
                         $events,
-                        $this->getTimelineEvents($lid, $data['timeline']['data_type_properties'], $view, false, $data['timeline']['row_group_by'], $data['timeline']['row_group_property']) ?: []
+                        $this->getConfiguredTimelineEvents($lid, $timeline, $view, false)
                     );
                 }
             }
@@ -150,6 +151,7 @@ class Map extends AbstractMap
             'itemsQuery' => $itemsQuery,
             'featuresQuery' => $featuresQuery,
             'isTimeline' => $isTimeline,
+            'timelineStylesheetUrl' => $isTimeline ? $this->interactiveAssetUrl($view, 'css/timeline.css') : null,
             'timelineData' => $this->getTimelineData($events, $data, $view),
             'timelineOptions' => $this->getTimelineOptions($data, $events),
         ]);

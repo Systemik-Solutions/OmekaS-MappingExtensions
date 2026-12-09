@@ -1,8 +1,13 @@
 <?php
+$rangeTimeline = $isTimeline && $data['timeline']['show_date_filter'];
 if ($isTimeline) {
     $this->headLink()->appendStylesheet('https://cdn.knightlab.com/libs/timeline3/latest/css/timeline.css');
     $this->headScript()->appendFile('https://cdn.knightlab.com/libs/timeline3/latest/js/timeline.js');
-    $this->headLink()->appendStylesheet($this->assetUrl('css/timeline.css', 'MappingExtensions'));
+    $this->headLink()->appendStylesheet($timelineStylesheetUrl);
+}
+if ($rangeTimeline) {
+    $timelineRanges = $timelineData['ranges'];
+    unset($timelineData['ranges']);
 }
 
 $classes = ['mapping-block'];
@@ -11,6 +16,9 @@ $filterId = 'mapping-template-options-' . uniqid();
 if ($isTimeline) {
     $classes[] = 'timeline';
     $classes[] = 'timeline-' . ($data['timeline']['layout'] ?? 'below');
+    if ($rangeTimeline) {
+        $classes[] = 'timeline-range';
+    }
     if (!empty($data['timeline']['row_group_by'])) {
         $classes[] = 'timeline-grouped';
     }
@@ -57,12 +65,40 @@ if ($isTimeline) {
         data-features-query="<?php echo $this->escapeHtml(json_encode($featuresQuery)); ?>">
     </div>
 
-    <?php if ($isTimeline && !$timelineData['events']): ?>
-        <p class="mapping-timeline-empty" role="status"><?php echo $this->translate('No mapped items have a valid value for the selected timeline date property.'); ?></p>
-    <?php elseif ($isTimeline): ?>
+    <?php if ($rangeTimeline): ?>
+    <div class="mapping-timeline-controls">
+    <?php endif; ?>
+    <?php if ($isTimeline && $timelineData['events']): ?>
         <div class="mapping-timeline" style="height: <?php echo (int) ($timelineOptions['timenav_height'] ?? 175); ?>px"
             data-data="<?php echo $this->escapeHtml(json_encode($timelineData)); ?>"
             data-options="<?php echo $this->escapeHtml(json_encode($timelineOptions)); ?>"></div>
         <p class="mapping-timeline-empty mapping-timeline-filter-empty" role="status" hidden><?php echo $this->translate('No dated items match the selected filters.'); ?></p>
+    <?php elseif ($isTimeline && !$rangeTimeline): ?>
+        <p class="mapping-timeline-empty" role="status"><?php echo $this->translate('No mapped items have a valid value for the selected timeline date property.'); ?></p>
+    <?php endif; ?>
+    <?php if ($rangeTimeline): ?>
+        <?php $rangeId = 'mapping-timeline-range-' . uniqid(); ?>
+        <section class="mapping-timeline-range" aria-labelledby="<?php echo $rangeId; ?>"
+            data-events="<?php echo $this->escapeHtmlAttr(json_encode($timelineRanges)); ?>">
+            <h3 id="<?php echo $rangeId; ?>"><?php echo $this->translate('Filter by year'); ?></h3>
+            <div data-date-controls hidden>
+                <div class="mapping-timeline-range-slider">
+                    <div class="mapping-timeline-range-rail">
+                        <button type="button" class="mapping-timeline-range-window" data-date-window disabled
+                            aria-label="<?php echo $this->escapeHtmlAttr($this->translate('Move selected year range')); ?>"
+                            aria-describedby="<?php echo $rangeId; ?>-selection" aria-keyshortcuts="ArrowLeft ArrowRight Home End"></button>
+                    </div>
+                    <input type="range" step="1" data-date-start-slider aria-label="<?php echo $this->escapeHtmlAttr($this->translate('Start year slider')); ?>">
+                    <input type="range" step="1" data-date-end-slider aria-label="<?php echo $this->escapeHtmlAttr($this->translate('End year slider')); ?>">
+                </div>
+                <p id="<?php echo $rangeId; ?>-selection" class="mapping-timeline-range-selection" data-date-selection>
+                    <span data-date-start-year></span>
+                    <span data-date-end-year></span>
+                </p>
+            </div>
+            <p role="status" data-date-empty hidden><?php echo $this->translate('No mapped items match the selected dates and filters.'); ?></p>
+            <p role="status" data-date-unavailable hidden><?php echo $this->translate('No mapped items have a valid value for the selected timeline date property.'); ?></p>
+        </section>
+    </div>
     <?php endif; ?>
 </div>

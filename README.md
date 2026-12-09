@@ -79,7 +79,7 @@ items, subject to the map filters, without resetting the current map view. In li
 linked items.
 
 Closing the sidebar with its close button, Escape, or a click on the map background restores
-all mapped items matching the active filters, including undated items, and zooms out to fit them.
+all mapped items matching the active filters, including undated items, at the current center and zoom.
 The timeline stays at its current position; clicking its selected event again refocuses that site.
 Changing a filter still preserves the current map center and zoom.
 
@@ -90,6 +90,15 @@ the other matching features remain available. Multiple date values on one
 item are checked individually, and each matching item is shown once. Map filters
 still apply.
 
+### Timeline date range filter
+
+In the **Timeline** settings on a Map by attachments or Map by query block, select a numeric
+timestamp or interval under **Property** and check **Show date range filter**. The event timeline
+and the year slider use that same property. Drag either slider handle to resize the range or
+drag the highlighted span or a year label to move both years together. The arrow keys also move
+the focused span. A site matches if any of its dates
+or intervals overlaps the selected years, including the first and last year.
+
 ### Map filters
 
 Map by attachments and Map by query blocks can display a compact filter panel in the bottom-right
@@ -99,11 +108,11 @@ to configure any combination of:
 
 - **Resource template** or **Resource class:** coloured category buttons. All categories start
   selected; clicking a button turns it grey and hides that category. Click again to restore it.
-- **Property values:** select a property, such as `schema:category`, to list its values as compact
-  clickable tags. Click tags to select any combination; click again to deselect. Every distinct
-  value found on the mapped items appears, including multiple values on one item.
-  No selection means all values, including items
-  without that property. Linked resources and URI values are supported as well as text values.
+- **Property values** appear as clickable tags. When the map uses the same property to colour its
+  pins, all tags start selected in their category colours. Click a tag to deselect it and click
+  again to restore it. Other property filters start with no tags selected. All items are visible
+  initially, including items without the property. The filter lists every distinct value, including
+  multiple values on one item. It supports linked resources, URI values, and text values.
 
 Click **Add property filter** again for each additional field. For example, one panel can contain
 a resource template filter, a resource class filter, a category field, and a language field, all
@@ -114,8 +123,8 @@ choices refresh when the query, attachments, or linked-item settings change. A s
 a property that is no longer present is retained and flagged for review.
 
 Each filter can have an optional display label. Selections within one filter are combined with
-OR; separate filters are combined with AND. **Reset Filters** clears every selection and restores
-all categories. Click a filter heading to collapse or expand that section; **Hide** and **Show**
+OR; separate filters are combined with AND. **Reset Filters** restores the default selections and
+shows all categories. Click a filter heading to collapse or expand that section; **Hide** and **Show**
 collapse or expand the whole panel. The options come from all items
 loaded for this map and remain available when another filter is applied.
 

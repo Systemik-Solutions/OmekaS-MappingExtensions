@@ -1,6 +1,8 @@
 function MappingBlock(mapDiv, timelineDiv) {
     // Preserve the filter panel when rebuilding an existing map.
-    const filterDiv = mapDiv.closest('.mapping-block').find('.mapping-template-filter').first().detach();
+    const block = mapDiv.closest('.mapping-block');
+    const filterDiv = block.find('.mapping-template-filter').first().detach();
+    const rangeElement = block.find('.mapping-timeline-range').first()[0];
 
     // Call remove() on an existing Leaflet map object to destroy it.
     if (mapDiv[0].mapping_map) {
@@ -32,7 +34,7 @@ function MappingBlock(mapDiv, timelineDiv) {
         disableClustering: mapDiv.data('disable-clustering'),
         basemapProvider: basemapProvider,
         excludeLayersControl: true,
-        excludeFitBoundsControl: (timelineDiv && timelineDiv.length),
+        excludeFitBoundsControl: !rangeElement && (timelineDiv && timelineDiv.length),
     } , isJourneyMap);
 
     // For easy reference, assign the Leaflet map object directly to the map element.
@@ -214,13 +216,16 @@ function MappingBlock(mapDiv, timelineDiv) {
     let updateTimelineView = function() {};
     let updateTimelineFilters = function() {};
     let featuresLoaded = false;
+    let filtersHaveChanged = false;
     let filters = null;
-    const matchesFilters = layer => !filters || filters.matches(layer);
+    let dateRange = null;
+    const matchesFilters = layer => (!filters || filters.matches(layer)) && (!dateRange || dateRange.matches(layer));
     const updateEmptyMessage = function() {
         const hasFeatures = currentTimelineEvent && currentTimelineEvent.start_date
             ? timelineFeatures.getLayers().length > 0
             : filterLayers.some(entry => matchesFilters(entry.layer));
-        filterDiv.find('.mapping-template-empty').prop('hidden', hasFeatures);
+        filterDiv.find('.mapping-template-empty').prop('hidden', hasFeatures || !!dateRange?.active);
+        if (dateRange) dateRange.updateEmpty(hasFeatures);
     };
     const refreshFeatureGroups = function() {
         // Rebuild each group in bulk so filtering an expanded cluster also resets its index.
@@ -230,33 +235,29 @@ function MappingBlock(mapDiv, timelineDiv) {
             if (matchesFilters(entry.layer)) entry.group.addLayer(entry.layer);
         });
     };
+    const stopMapAnimation = function() {
+        const wasTimelineFlight = timelineFlight;
+        // Leaflet's public stop() rounds the zoom of an in-progress flight.
+        map._stop();
+        if (wasTimelineFlight) map._moveEnd(true);
+    };
+    map.on('mapping:sidebarclosing', stopMapAnimation);
     map.on('mapping:sidebarclosed', function() {
-        map.stop();
         map.mapping_map_interaction = true;
         currentTimelineEvent = null;
         timelineFeatures.clearLayers();
         map.addLayer(features);
-        if (filters) refreshFeatureGroups();
+        if (filters || dateRange) refreshFeatureGroups();
         updateEmptyMessage();
-        const bounds = features.getBounds();
-        if (bounds.isValid()) {
-            // The sidebar has closed and resized the map before this event.
-            // Fit the remaining pins, never zooming in on a lone result.
-            map.fitBounds(bounds, {padding: [20, 20], maxZoom: map.getZoom()});
-        }
     });
     const applyFilters = function() {
-        // Filtering changes visibility, not the visitor's chosen map position.
-        // Leaflet's public stop() calls setZoom(), even when no animation is
-        // running. Cancel only our pending flight, without snapping its zoom.
-        if (timelineFlight) {
-            map._stop();
-            map._moveEnd(true);
-        }
+        filtersHaveChanged = true;
+        if (timelineFlight) stopMapAnimation();
         map.mapping_map_interaction = true;
         map.closePopup();
         MappingModule.clearMarkerHighlight(map);
         if (map.mapping_close_sidebar) map.mapping_close_sidebar();
+        if (dateRange) currentTimelineEvent = null;
         timelineFeatures.clearLayers();
         updateTimelineFilters();
         if (!timeline) refreshFeatureGroups();
@@ -264,15 +265,22 @@ function MappingBlock(mapDiv, timelineDiv) {
         updateEmptyMessage();
     };
     if (filterDiv.length) {
+        const groupBy = mapData.group_by_control;
+        const groupedProperty = groupBy?.['group-by-select'] === 'property_value'
+            ? String(groupBy.property_value || '').trim() : null;
         filters = new MappingFilters(filterDiv[0], mapData.filters || {
             rows: [{type: 'resource_template'}]
-        }, applyFilters);
+        }, applyFilters, groupedProperty);
         map.on('unload', function() { filters.destroy(); });
     }
-    const registerFilterLayer = filters ? function(layer, type) {
+    if (rangeElement) {
+        dateRange = new MappingTimelineRange(rangeElement, applyFilters);
+        map.on('unload', function() { dateRange.destroy(); });
+    }
+    const registerFilterLayer = filters || dateRange ? function(layer, type) {
         const group = type === 'Point' ? featuresPoint : featuresPoly;
         filterLayers.push({layer, group});
-        filters.register(layer);
+        if (filters) filters.register(layer);
         if (map.hasLayer(features) && !matchesFilters(layer) && group.hasLayer(layer)) group.removeLayer(layer);
     } : null;
 
@@ -305,6 +313,7 @@ function MappingBlock(mapDiv, timelineDiv) {
         const onFeaturesLoad = function() {
             featuresLoaded = true;
             if (filters) filters.render();
+            if (dateRange) dateRange.initialize(new Set(filterLayers.map(({layer}) => String(layer.mapping_resource_id))));
             updateTimelineFilters();
             updateTimelineView(false);
             updateEmptyMessage();
@@ -423,23 +432,33 @@ function MappingBlock(mapDiv, timelineDiv) {
         const timelineEmpty = timelineContainer.siblings('.mapping-timeline-filter-empty');
         let timelineReady = timeline.ready;
         let timelineInitializing = !timelineReady;
+        let timelineRangeViewport;
         updateTimelineFilters = function() {
             // Wait for every feature page so later results are not mistaken for non-matches.
-            if (!filters || !featuresLoaded || !timelineReady) return;
+            if ((!filters && !dateRange) || !featuresLoaded || !timelineReady) return;
             const events = allTimelineEvents.filter(function(event) {
                 const resourceFeatures = featuresByResource[timelineEventResourceId(event)];
                 return resourceFeatures && resourceFeatures.getLayers().some(matchesFilters)
-                    && filters.matchesTimelineEvent(event);
+                    && (!filters || filters.matchesTimelineEvent(event))
+                    && (!dateRange || dateRange.matchesTimelineEvent(event));
             });
             const eventIds = new Set(events.map(event => event.unique_id));
             if (currentTimelineEvent && !eventIds.has(currentTimelineEvent.unique_id)) {
                 currentTimelineEvent = null;
             }
-            timelineEmpty.prop('hidden', events.length > 0);
+            const rangeHasNoSites = !!dateRange && !filterLayers.some(entry => matchesFilters(entry.layer));
+            timelineEmpty.prop('hidden', events.length > 0 || rangeHasNoSites);
+            const wasHidden = timelineContainer.css('display') === 'none';
             timelineContainer.toggle(events.length > 0);
             // TimelineJS requires at least one event. Keep its internal data while
             // the entire navigation is hidden, and restore matching events below.
             if (!events.length) return;
+            if (dateRange && filtersHaveChanged) {
+                timelineRangeViewport ??= new MappingTimelineRangeViewport(timeline._timenav, dateRange);
+                timelineRangeViewport.scheduleFit();
+            }
+            if (!wasHidden && timeline.config.events.length === events.length
+                && timeline.config.events.every(event => eventIds.has(event.unique_id))) return;
             const previousId = timeline.current_id;
             updatingTimelineFilters = true;
             try {
@@ -522,7 +541,7 @@ function MappingBlock(mapDiv, timelineDiv) {
                 // Restore all eligible features without resetting the map position.
                 timelineFeatures.clearLayers();
                 map.addLayer(features);
-                if (filters) refreshFeatureGroups();
+                if (filters || dateRange) refreshFeatureGroups();
             }
         };
         timeline.on('change', function(e) {
@@ -550,6 +569,7 @@ function MappingBlock(mapDiv, timelineDiv) {
         map.on('unload', function() {
             timelineDiv[0].removeEventListener('click', refocusActiveEvent, true);
             timelineDiv[0].removeEventListener('keydown', refocusActiveEvent, true);
+            timelineRangeViewport?.destroy();
         });
         updateTimelineFilters();
     }

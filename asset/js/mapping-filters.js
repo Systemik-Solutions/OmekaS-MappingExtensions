@@ -1,6 +1,6 @@
 /** Independent filter state for one map block. */
 class MappingFilters {
-    constructor(element, config, onChange) {
+    constructor(element, config, onChange, groupedProperty) {
         if (element.mappingFilters) element.mappingFilters.destroy();
         element.mappingFilters = this;
         this.element = element;
@@ -26,7 +26,16 @@ class MappingFilters {
             heading.setAttribute('aria-expanded', 'true');
             heading.setAttribute('aria-controls', body.id + '-values-' + index);
             section.appendChild(heading);
-            const state = {key, type: row.type, options: new Map(), buttons: new Map(), excluded: new Set(), selected: new Set(), section};
+            const selectedByDefault = row.type !== 'property' || row.property === groupedProperty;
+            const state = {
+                key,
+                type: row.type,
+                options: new Map(),
+                buttons: new Map(),
+                selectedByDefault,
+                toggled: new Set(),
+                section,
+            };
             const buttons = document.createElement('div');
             buttons.id = body.id + '-values-' + index;
             buttons.className = 'mapping-template-buttons' + (row.type === 'property' ? ' mapping-property-tags' : '');
@@ -60,9 +69,8 @@ class MappingFilters {
                 const section = button.closest('.mapping-filter-section');
                 const state = this.filters.find(filter => filter.section === section);
                 const value = button.dataset.filterValue;
-                const selection = state.type === 'property' ? state.selected : state.excluded;
-                if (selection.has(value)) selection.delete(value);
-                else selection.add(value);
+                if (state.toggled.has(value)) state.toggled.delete(value);
+                else state.toggled.add(value);
                 button.setAttribute('aria-pressed', String(this.isSelected(state, value)));
                 onChange();
             }
@@ -71,7 +79,7 @@ class MappingFilters {
     }
 
     isSelected(state, value) {
-        return state.type === 'property' ? state.selected.has(value) : !state.excluded.has(value);
+        return state.selectedByDefault !== state.toggled.has(value);
     }
 
     values(layer, state) {
@@ -86,19 +94,17 @@ class MappingFilters {
 
     matches(layer) {
         return this.filters.every(state => {
-            if (state.type === 'property' && !state.selected.size) return true;
-            return this.values(layer, state).some(option => state.type === 'property'
-                ? state.selected.has(String(option.value)) : !state.excluded.has(String(option.value)));
+            if (state.type === 'property' && !state.toggled.size) return true;
+            return this.values(layer, state).some(option => this.isSelected(state, String(option.value)));
         });
     }
 
     matchesTimelineEvent(event) {
         if (!event.mapping_group_property) return true;
-        // A multi-valued item may still match the map filter while this
-        // particular category row does not belong to the selected values.
+        // A multi-valued item can match the map filter even if this timeline row is hidden.
         const key = 'property:' + event.mapping_group_property;
-        return this.filters.every(state => state.key !== key || !state.selected.size
-            || state.selected.has(event.mapping_group_value));
+        return this.filters.every(state => state.key !== key || !state.toggled.size
+            || (event.mapping_group_value != null && this.isSelected(state, event.mapping_group_value)));
     }
 
     register(layer) {
@@ -142,8 +148,7 @@ class MappingFilters {
 
     reset() {
         this.filters.forEach(state => {
-            state.excluded.clear();
-            state.selected.clear();
+            state.toggled.clear();
             state.buttons.forEach((button, value) => button.setAttribute('aria-pressed', String(this.isSelected(state, value))));
         });
         this.onChange();

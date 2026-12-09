@@ -44,9 +44,12 @@
   .mapping-block.timeline-beside > .mapping-template-filter {
     grid-column: 1 / -1;
   }
-  .mapping-block.timeline-beside > :is(.mapping-timeline, .tl-timeline, .mapping-timeline-layout) {
+  .mapping-block.timeline-beside > :is(.mapping-timeline, .tl-timeline, .mapping-timeline-layout, .mapping-timeline-controls) {
     grid-column: 1;
     grid-row: 2;
+  }
+  .mapping-block.timeline-beside > .mapping-timeline-controls {
+    align-self: start;
   }
   .mapping-block.timeline-beside > :is(.mapping-map, .mapping-sidebar-layout) {
     grid-column: 2;
@@ -132,4 +135,217 @@
 
 .mapping-block.timeline-grouped.timeline-custom-background .tl-timegroup {
   background-color: var(--mapping-timeline-background);
+}
+
+.mapping-timeline-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.mapping-timeline-window-bounds span {
+  position: absolute;
+  top: 3px;
+  z-index: 2;
+  padding: 0 4px;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  background: var(--mapping-timeline-background, #fff);
+  color: var(--mapping-timeline-text, #24313c);
+  font: 600 11px/1.4 var(--mapping-timeline-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mapping-block .mapping-timeline-range {
+  --mapping-range-thumb: 22px;
+  --mapping-range-track-height: 26px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(12px, 2vw, 24px);
+  min-width: 0;
+  padding: 5px 12px;
+  border: 1px solid #dce4e8;
+  border-radius: 6px;
+  background: var(--mapping-timeline-background, #f7f9fa);
+  color: var(--mapping-timeline-text, #24313c);
+  font: 12px/1.4 var(--mapping-timeline-font, system-ui, sans-serif);
+}
+
+.mapping-block .mapping-timeline-range [hidden] {
+  display: none;
+}
+
+.mapping-block .mapping-timeline-range h3 {
+  margin: 0;
+  color: inherit;
+  font: 600 12px/1.3 var(--mapping-timeline-font, system-ui, sans-serif);
+}
+
+.mapping-timeline-range-slider {
+  --mapping-range-accent: #276475;
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: var(--mapping-range-track-height);
+  direction: ltr;
+}
+
+.mapping-timeline-range-rail {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--mapping-range-thumb) / 2);
+  pointer-events: none;
+}
+
+.mapping-timeline-range-rail::before {
+  position: absolute;
+  top: 50%;
+  inset-inline: 0;
+  height: 4px;
+  border-radius: 4px;
+  transform: translateY(-50%);
+  background: linear-gradient(to right,
+    #cbd8df 0 var(--mapping-range-start, 0%),
+    var(--mapping-range-accent) var(--mapping-range-start, 0%) var(--mapping-range-end, 100%),
+    #cbd8df var(--mapping-range-end, 100%) 100%);
+  content: '';
+}
+
+.mapping-block .mapping-timeline-range-window {
+  appearance: none;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--mapping-range-start, 0%);
+  inset-inline-end: calc(100% - var(--mapping-range-end, 100%));
+  min-width: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mapping-block .mapping-timeline-range-window:not(:disabled) {
+  pointer-events: auto;
+}
+
+.mapping-block .mapping-timeline-range-window:focus-visible {
+  outline: 2px solid var(--mapping-range-accent);
+  outline-offset: 2px;
+}
+
+.mapping-timeline-range-window:not(:disabled),
+.can-move-window .mapping-timeline-range-selection span {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.is-dragging-window,
+.is-dragging-window .mapping-timeline-range-window,
+.is-dragging-window .mapping-timeline-range-selection span {
+  cursor: grabbing;
+}
+
+.mapping-block .mapping-timeline-range-slider input[type="range"] {
+  appearance: none;
+  position: relative;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: var(--mapping-range-track-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.mapping-timeline-range-slider.is-at-end [data-date-start-slider],
+.mapping-timeline-range-slider input:focus-visible {
+  z-index: 1;
+}
+
+.mapping-timeline-range-slider.is-collapsed [data-date-start-slider] {
+  --mapping-thumb-offset: -6px;
+}
+
+.mapping-timeline-range-slider.is-collapsed [data-date-end-slider] {
+  --mapping-thumb-offset: 6px;
+}
+
+.mapping-timeline-range-slider input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--mapping-range-thumb);
+  height: var(--mapping-range-thumb);
+  border: 2px solid var(--mapping-range-accent);
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(var(--mapping-thumb-offset, 0px));
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.mapping-timeline-range-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--mapping-range-thumb);
+  height: var(--mapping-range-thumb);
+  border: 2px solid var(--mapping-range-accent);
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(var(--mapping-thumb-offset, 0px));
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.mapping-block .mapping-timeline-range-selection {
+  position: relative;
+  min-height: 1.4em;
+  margin: 0 calc(var(--mapping-range-thumb) / 2);
+  direction: ltr;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.mapping-timeline-range-selection span {
+  position: absolute;
+  top: 0;
+  font: inherit;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.mapping-timeline-range-selection [data-date-start-year] {
+  left: var(--mapping-range-start);
+}
+
+.mapping-timeline-range-selection [data-date-end-year] {
+  left: var(--mapping-range-end);
+}
+
+.mapping-block .mapping-timeline-range-selection.is-staggered {
+  min-height: 2.8em;
+}
+
+.mapping-timeline-range-selection.is-staggered [data-date-end-year] {
+  top: 1.4em;
+}
+
+.mapping-timeline-range p[role="status"] {
+  grid-column: 1 / -1;
+  margin: 3px 0 0;
+  font: inherit;
+}
+
+@media screen and (max-width: 450px) {
+  .mapping-block .mapping-timeline-range {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
 }

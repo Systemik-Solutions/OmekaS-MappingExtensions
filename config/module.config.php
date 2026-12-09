@@ -53,6 +53,7 @@ return [
         'factories' => [
             'MappingExtensions\Form\Fieldset\TimelineFieldset' => Service\Form\Fieldset\TimelineFieldsetFactory::class,
             'MappingExtensions\Form\Element\CopyCoordinates' => Service\Form\Element\CopyCoordinatesFactory::class,
+            'MappingExtensions\Form\Element\TimelinePropertySelect' => Service\Form\Element\TimelinePropertySelectFactory::class,
             'MappingExtensions\Form\Element\UpdateFeatures' => Service\Form\Element\UpdateFeaturesFactory::class,
         ],
     ],

@@ -645,7 +645,7 @@
     color: #344957;
 }
 .mapping-block .mapping-property-tags button[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px currentColor;
+    border-color: transparent;
 }
 .mapping-block .mapping-filter-no-values {
     font-size: 12px;
