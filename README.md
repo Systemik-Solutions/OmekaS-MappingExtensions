@@ -108,11 +108,11 @@ to configure any combination of:
 
 - **Resource template** or **Resource class:** coloured category buttons. All categories start
   selected; clicking a button turns it grey and hides that category. Click again to restore it.
-- **Property values** appear as clickable tags. When the map uses the same property to colour its
-  pins, all tags start selected in their category colours. Click a tag to deselect it and click
-  again to restore it. Other property filters start with no tags selected. All items are visible
-  initially, including items without the property. The filter lists every distinct value, including
-  multiple values on one item. It supports linked resources, URI values, and text values.
+- **Property values:** select a property, such as `schema:category`, to list its values as compact
+  clickable tags. Click tags to select any combination; click again to deselect. Every distinct
+  value found on the mapped items appears, including multiple values on one item.
+  No selection means all values, including items
+  without that property. Linked resources and URI values are supported as well as text values.
 
 Click **Add property filter** again for each additional field. For example, one panel can contain
 a resource template filter, a resource class filter, a category field, and a language field, all
